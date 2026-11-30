@@ -1,0 +1,68 @@
+#include "stringparse.h"
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main() {
+  string_t *raw;
+  command_t *cmd;
+  char **exec_args;
+  pid_t pid;
+  char cwd[PATH_MAX];
+  char cd_path[PATH_MAX];
+  char *cd_path_ptr = cd_path;
+  typedef struct Builtin {
+    char *cd;
+    char *exit;
+  } builtins_t;
+
+  builtins_t b = {.cd = "cd", .exit = "exit"};
+
+  while (69) {
+  i_know_goto_is_against_most_conventions_but_juuuuuuuuuust_for_cd:
+    getcwd(cwd, sizeof(cwd));
+    printf("%s> ", cwd);
+    raw = getstr();
+    if (raw->buf != NULL && raw->len != 0 &&
+        scuffedcmp(raw->buf, b.exit) == 0) {
+      return 0;
+    }
+    cmd = parsestr(raw);
+    exec_args =
+        create_the_actual_execargs_if_id_have_known_the_syntax_ahead_of_time_i_wouldve_parsed_to_this_but_oh_well(
+            cmd);
+    if (scuffedcmp(exec_args[0], b.cd) == 0) {
+      cd_path_ptr = exec_args[1];
+      if (cd_path_ptr == NULL) {
+        cd_path_ptr = getenv("HOME");
+      }
+      if (cd_path_ptr == NULL) {
+        printf("cd: Home not set\n");
+      }
+      int chdir_status = chdir(cd_path_ptr);
+      if (chdir_status != 0) {
+        perror("chdir");
+      }
+      goto i_know_goto_is_against_most_conventions_but_juuuuuuuuuust_for_cd;
+    }
+    pid = fork();
+    if (pid < 0) {
+      perror("fork");
+      freeall();
+    } else if (pid == 0) {
+      execvp(exec_args[0], exec_args);
+      perror("execvp");
+      _exit(127);
+    } else {
+      int status = 0;
+      int waitpid_status = waitpid(pid, &status, 0);
+      if (waitpid_status < 0) {
+        perror("waitpid");
+        freeall();
+      }
+    }
+  }
+  return 0;
+}
