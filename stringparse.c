@@ -121,6 +121,7 @@ create_the_actual_execargs_if_id_have_known_the_syntax_ahead_of_time_i_wouldve_p
   for (size_t i = 0; (i < cmd->index); i++) {
     argv[i] = cmd->argv[i]->buf;
   }
+  argv[cmd->index] = NULL;
   argv = startv;
   return argv;
 }
