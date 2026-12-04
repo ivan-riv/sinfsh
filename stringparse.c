@@ -14,6 +14,7 @@ string_t *getstr() {
     printf("OOM\n");
     exit(1);
   }
+
   int c;
   while (69) {
     c = getchar();
@@ -37,6 +38,11 @@ string_t *getstr() {
     printf("OOM\n");
     exit(1);
   }
+  registry->ptr[registry->index] = str->buf;
+  registry->index++;
+  registry->ptr[registry->index] = str;
+  registry->index++;
+
   return str;
 }
 
@@ -107,6 +113,22 @@ command_t *parsestr(string_t *rawstr) {
     }
   }
   rawstr->buf = start;
+  registry->ptr[registry->index] = (void *)cmd;
+  registry->index++;
+  registry->ptr[registry->index] = (void *)cmd->argv;
+  registry->index++;
+  for (size_t i = 0; i < cmd->cap; i++) {
+    if (registry->index + 1 == registry->cap) {
+      registry->cap = 2 * registry->cap;
+      registry->ptr = realloc(registry->ptr, registry->cap * (sizeof(void *)));
+      if (registry->ptr == NULL) {
+        printf("OOM\n");
+        exit(1);
+      }
+    }
+    registry->ptr[registry->index] = (void *)cmd->argv[i];
+    registry->index++;
+  }
   return cmd;
 }
 char **
@@ -123,6 +145,8 @@ create_the_actual_execargs_if_id_have_known_the_syntax_ahead_of_time_i_wouldve_p
   }
   argv[cmd->index] = NULL;
   argv = startv;
+  registry->ptr[registry->index] = argv;
+  registry->index++;
   return argv;
 }
 
@@ -140,4 +164,11 @@ int scuffedcmp(char *str1, char *str2) {
   return 1;
 }
 
-void freeall() { return; }
+void freeall() {
+  while (registry->index > 0) {
+    registry->index--;
+    free(registry->ptr[registry->index]);
+  }
+  free(registry->ptr);
+  free(registry);
+}

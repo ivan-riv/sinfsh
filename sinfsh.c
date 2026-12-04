@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
+registry_t *registry;
 
 int main() {
   string_t *raw;
@@ -21,7 +22,10 @@ int main() {
   builtins_t b = {.cd = "cd", .exit = "exit"};
 
   while (69) {
-  i_know_goto_is_against_most_conventions_but_juuuuuuuuuust_for_cd:
+    registry = malloc(sizeof(registry_t));
+    registry->cap = 24;
+    registry->index = 0;
+    registry->ptr = malloc(registry->cap * sizeof(void *));
     getcwd(cwd, sizeof(cwd));
     printf("%s> ", cwd);
     raw = getstr();
@@ -45,12 +49,11 @@ int main() {
       if (chdir_status != 0) {
         perror("chdir");
       }
-      goto i_know_goto_is_against_most_conventions_but_juuuuuuuuuust_for_cd;
+      goto skip_fork;
     }
     pid = fork();
     if (pid < 0) {
       perror("fork");
-      freeall();
     } else if (pid == 0) {
       execvp(exec_args[0], exec_args);
       perror("execvp");
@@ -60,9 +63,10 @@ int main() {
       int waitpid_status = waitpid(pid, &status, 0);
       if (waitpid_status < 0) {
         perror("waitpid");
-        freeall();
       }
     }
+  skip_fork:
+    freeall();
   }
   return 0;
 }
