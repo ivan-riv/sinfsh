@@ -30,8 +30,10 @@ int main() {
     getcwd(cwd, sizeof(cwd));
     printf("%s> ", cwd);
     raw = getstr();
-    if (raw->buf != NULL && raw->len != 0 &&
-        scuffedcmp(raw->buf, b.exit) == 0) {
+    if (raw->buf == NULL || raw->len == 0) {
+      goto skip_fork;
+    }
+    if (scuffedcmp(raw->buf, b.exit) == 0) {
       return 0;
     }
     cmd = parsestr(raw);

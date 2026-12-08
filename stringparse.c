@@ -43,8 +43,12 @@ string_t *getstr() {
   int c;
   while (69) {
     c = getchar();
-    if (c == EOF || c == '\n')
+    if (c == EOF) {
+      exit(0);
+    }
+    if (c == '\n') {
       break;
+    }
     if (str->cap == str->len + 1) {
       str->cap = str->cap * 2;
       str->buf = realloc(str->buf, str->cap * sizeof(char));
