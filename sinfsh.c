@@ -1,4 +1,5 @@
 #include "stringparse.h"
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,9 +35,12 @@ int main() {
       return 0;
     }
     cmd = parsestr(raw);
+
     exec_args =
         create_the_actual_execargs_if_id_have_known_the_syntax_ahead_of_time_i_wouldve_parsed_to_this_but_oh_well(
             cmd);
+
+    // cd
     if (scuffedcmp(exec_args[0], b.cd) == 0) {
       cd_path_ptr = exec_args[1];
       if (cd_path_ptr == NULL) {
@@ -51,10 +55,27 @@ int main() {
       }
       goto skip_fork;
     }
+
     pid = fork();
     if (pid < 0) {
       perror("fork");
     } else if (pid == 0) {
+      if (cmd->redir == INFILE) {
+        int fd = open(cmd->infile->buf, O_RDONLY);
+        if (fd == -1) {
+          perror("open");
+        }
+        dup2(fd, STDIN_FILENO);
+        close(fd);
+      }
+      if (cmd->redir == OUTFILE) {
+        int fd = open(cmd->outfile->buf, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd == -1) {
+          perror("open");
+        }
+        dup2(fd, STDOUT_FILENO);
+        close(fd);
+      }
       execvp(exec_args[0], exec_args);
       perror("execvp");
       _exit(127);

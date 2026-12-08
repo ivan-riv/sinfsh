@@ -1,6 +1,31 @@
 #include "stringparse.h"
 #include <stdlib.h>
 
+void registry_add(void *p) {
+  if (registry->index == registry->cap) {
+    registry->cap = 2 * registry->cap;
+    registry->ptr = realloc(registry->ptr, registry->cap);
+    if (registry->ptr == NULL) {
+      printf("OOM\n");
+      exit(1);
+    }
+  }
+
+  registry->ptr[registry->index] = p;
+  registry->index++;
+}
+
+int scuffedlen(char *str) {
+  char *start = str;
+  int len = 0;
+  while (*str != '\0') {
+    len++;
+    str++;
+  }
+  str = start;
+  return len;
+}
+
 string_t *getstr() {
   string_t *str = malloc(sizeof(string_t));
   if (str == NULL) {
@@ -38,11 +63,8 @@ string_t *getstr() {
     printf("OOM\n");
     exit(1);
   }
-  registry->ptr[registry->index] = str->buf;
-  registry->index++;
-  registry->ptr[registry->index] = str;
-  registry->index++;
-
+  registry_add(str);
+  registry_add(str->buf);
   return str;
 }
 
@@ -58,8 +80,10 @@ command_t *parsestr(string_t *rawstr) {
     printf("OOM\n");
     exit(1);
   }
+  cmd->redir = NONE;
   cmd->cap = 8;
   cmd->index = 0;
+
   cmd->argv = malloc(cmd->cap * sizeof(string_t *));
   if (cmd->argv == NULL) {
     printf("OOM\n");
@@ -75,6 +99,85 @@ command_t *parsestr(string_t *rawstr) {
 
   char *start = rawstr->buf;
   while (*rawstr->buf != '\0') {
+    if (*rawstr->buf == '>') {
+      *rawstr->buf = '\0';
+      rawstr->buf++;
+      cmd->redir = OUTFILE;
+      cmd->outfile = malloc(sizeof(string_t));
+      if (cmd->outfile == NULL) {
+        printf("OOM\n");
+        exit(1);
+      }
+      cmd->outfile->cap = 8;
+      cmd->outfile->len = 0;
+      cmd->outfile->buf = malloc(cmd->outfile->cap * sizeof(char));
+      if (cmd->outfile->buf == NULL) {
+        printf("OOM\n");
+        exit(1);
+      }
+      while (*rawstr->buf != '\0') {
+        if (cmd->outfile->len + 1 == cmd->outfile->cap) {
+          cmd->outfile->cap = 2 * cmd->outfile->cap;
+          cmd->outfile->buf =
+              realloc(cmd->outfile->buf, cmd->outfile->cap * sizeof(char));
+          if (cmd->outfile->buf == NULL) {
+            printf("OOM\n");
+            exit(1);
+          }
+        }
+        if (*rawstr->buf != ' ') {
+          cmd->outfile->buf[cmd->outfile->len] = *rawstr->buf;
+          cmd->outfile->len++;
+          rawstr->buf++;
+        } else {
+          rawstr->buf++;
+        }
+      }
+      cmd->outfile->buf[cmd->outfile->len] = '\0';
+      break;
+    }
+    if (*rawstr->buf == '<') {
+      *rawstr->buf = '\0';
+      rawstr->buf++;
+      cmd->redir = INFILE;
+      cmd->infile = malloc(sizeof(string_t));
+      if (cmd->infile == NULL) {
+        printf("OOM\n");
+        exit(1);
+      }
+      cmd->infile->cap = 8;
+      cmd->infile->len = 0;
+      cmd->infile->buf = malloc(cmd->infile->cap * sizeof(char));
+      if (cmd->infile->buf == NULL) {
+        printf("OOM\n");
+        exit(1);
+      }
+      while (*rawstr->buf != '\0') {
+        if (cmd->infile->len + 1 == cmd->infile->cap) {
+          cmd->infile->cap = 2 * cmd->infile->cap;
+          cmd->infile->buf =
+              realloc(cmd->infile->buf, cmd->infile->cap * sizeof(char));
+          if (cmd->infile->buf == NULL) {
+            printf("OOM\n");
+            exit(1);
+          }
+        }
+        if (*rawstr->buf != ' ') {
+          cmd->infile->buf[cmd->infile->len] = *rawstr->buf;
+          cmd->infile->len++;
+          rawstr->buf++;
+        } else {
+          rawstr->buf++;
+        }
+      }
+      cmd->infile->buf[cmd->infile->len] = '\0';
+      break;
+    }
+    rawstr->buf++;
+  }
+  rawstr->buf = start;
+  rawstr->len = scuffedlen(rawstr->buf);
+  while (*rawstr->buf != '\0') {
     if (*rawstr->buf == ' ') {
       *rawstr->buf = '\0';
     }
@@ -82,7 +185,7 @@ command_t *parsestr(string_t *rawstr) {
   }
   rawstr->buf = start;
 
-  for (int _ = 0; _ < rawstr->cap; _++) {
+  for (int _ = 0; _ < rawstr->len + 1; _++) {
     if (cmd->index + 1 == cmd->cap) {
       old_cap = cmd->cap;
       cmd->cap = cmd->cap * 2;
@@ -113,21 +216,21 @@ command_t *parsestr(string_t *rawstr) {
     }
   }
   rawstr->buf = start;
-  registry->ptr[registry->index] = (void *)cmd;
-  registry->index++;
-  registry->ptr[registry->index] = (void *)cmd->argv;
-  registry->index++;
+  registry_add(cmd);
+
+  if (cmd->redir == INFILE) {
+    registry_add(cmd->infile);
+    registry_add(cmd->infile->buf);
+  }
+
+  if (cmd->redir == OUTFILE) {
+    registry_add(cmd->outfile);
+    registry_add(cmd->outfile->buf);
+  }
+
+  registry_add(cmd->argv);
   for (size_t i = 0; i < cmd->cap; i++) {
-    if (registry->index + 1 == registry->cap) {
-      registry->cap = 2 * registry->cap;
-      registry->ptr = realloc(registry->ptr, registry->cap * (sizeof(void *)));
-      if (registry->ptr == NULL) {
-        printf("OOM\n");
-        exit(1);
-      }
-    }
-    registry->ptr[registry->index] = (void *)cmd->argv[i];
-    registry->index++;
+    registry_add(cmd->argv[i]);
   }
   return cmd;
 }
