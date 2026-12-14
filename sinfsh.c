@@ -42,6 +42,10 @@ int main() {
         create_the_actual_execargs_if_id_have_known_the_syntax_ahead_of_time_i_wouldve_parsed_to_this_but_oh_well(
             cmd);
 
+    if (exec_args[0] == NULL) {
+      goto skip_fork;
+    }
+
     // cd
     if (scuffedcmp(exec_args[0], b.cd) == 0) {
       cd_path_ptr = exec_args[1];
