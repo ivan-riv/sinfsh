@@ -4,7 +4,7 @@
 void registry_add(void *p) {
   if (registry->index == registry->cap) {
     registry->cap = 2 * registry->cap;
-    registry->ptr = realloc(registry->ptr, registry->cap);
+    registry->ptr = realloc(registry->ptr, registry->cap * sizeof(void *));
     if (registry->ptr == NULL) {
       printf("OOM\n");
       exit(1);
