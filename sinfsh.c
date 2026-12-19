@@ -18,9 +18,10 @@ int main() {
   typedef struct Builtin {
     char *cd;
     char *exit;
+    char *exec;
   } builtins_t;
 
-  builtins_t b = {.cd = "cd", .exit = "exit"};
+  builtins_t b = {.cd = "cd", .exit = "exit", .exec = "exec"};
 
   while (69) {
     registry = malloc(sizeof(registry_t));
@@ -60,6 +61,12 @@ int main() {
         perror("chdir");
       }
       goto skip_fork;
+    }
+
+    if (scuffedcmp(exec_args[0], b.exec) == 0) {
+      execvp(exec_args[1], &exec_args[1]);
+      perror("execvp");
+      _exit(127);
     }
 
     pid = fork();
